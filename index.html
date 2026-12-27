@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#060204">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>♥</title>
+<link rel="icon" href="data:,">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden; position: fixed;
+    background: #020001; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+  }
+  body { display: flex; align-items: center; justify-content: center; font-family: Georgia, "Times New Roman", serif; }
+
+  /* Сцена: на десктопе 9:16 по центру, на телефоне — весь экран */
+  #stage {
+    position: relative; overflow: hidden; background: #060204; touch-action: none;
+    width:  min(100vw, calc(100vh * 9 / 16));
+    height: min(100vh, calc(100vw * 16 / 9));
+    width:  min(100vw, calc(100dvh * 9 / 16));
+    height: min(100dvh, calc(100vw * 16 / 9));
+  }
+  @media (max-width: 600px), (pointer: coarse) and (max-height: 600px) {
+    #stage { position: fixed; inset: 0; width: auto; height: auto; }
+  }
+  #stage::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse 72% 36% at 50% 46%,
+      rgba(128, 14, 44, .30), rgba(84, 6, 30, .13) 48%, rgba(6, 2, 4, 0) 100%);
+    animation: aura 7s ease-in-out infinite;
+  }
+  @keyframes aura { 50% { opacity: .72; } }
+
+  canvas#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  #sound {
+    position: absolute; z-index: 3;
+    top: calc(env(safe-area-inset-top, 0px) + 10px);
+    right: calc(env(safe-area-inset-right, 0px) + 10px);
+    width: 40px; height: 40px; border: 0; background: none; color: #e8a7b0;
+    opacity: .42; cursor: pointer; display: grid; place-items: center;
+    transition: opacity .3s;
+  }
+  #sound:hover, #sound:focus-visible { opacity: .85; }
+  #sound .off { display: none; }
+  #sound.muted .on { display: none; }
+  #sound.muted .off { display: inline; }
+
+  #hint {
+    position: absolute; left: 0; right: 0; z-index: 2; pointer-events: none;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 9%);
+    text-align: center; color: #e2a0aa; font-style: italic;
+    font-size: 17px; letter-spacing: .14em;
+    text-shadow: 0 0 18px rgba(230, 60, 90, .55);
+    transition: opacity .5s;
+  }
+  #hint span { display: inline-block; animation: pulse 2.6s ease-in-out infinite; }
+  @keyframes pulse { 0%, 100% { opacity: .38; } 50% { opacity: .95; } }
+  #hint.gone { opacity: 0; }
+
+  .glass {
+    position: absolute; left: 50%; z-index: 2; cursor: pointer; white-space: nowrap;
+    color: #ffe4e2; font: italic 17px/1 Georgia, "Times New Roman", serif; letter-spacing: .12em;
+    background: rgba(255, 205, 215, .055);
+    border: 1px solid rgba(255, 185, 198, .32); border-radius: 999px;
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+    box-shadow: 0 0 28px rgba(190, 25, 65, .18), inset 0 0 14px rgba(255, 190, 200, .05);
+    opacity: 0; visibility: hidden; transform: translate(-50%, 10px);
+    transition: opacity .9s ease, transform .9s ease, visibility 0s .9s, background .25s;
+  }
+  .glass.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); transition: opacity .9s ease, transform .9s ease, background .25s; }
+  .glass:hover { background: rgba(255, 205, 215, .12); }
+  #pick { top: 47%; padding: 17px 30px; }
+  #pick input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+  #pick:focus-within, #done:focus-visible { outline: 1px solid rgba(255, 210, 216, .7); outline-offset: 3px; }
+  #done { bottom: calc(env(safe-area-inset-bottom, 0px) + 6%); padding: 14px 46px; }
+
+  #veil {
+    position: fixed; inset: -2px; z-index: 10; background: #000;
+    opacity: 0; pointer-events: none; transition: opacity 1.6s cubic-bezier(.45, 0, .4, 1);
+  }
+  #veil.on { opacity: 1; pointer-events: auto; cursor: none; }
+</style>
+</head>
+<body>
+
+<main id="stage">
+  <canvas id="gl" aria-label="Роза из слов i love you"></canvas>
+
+  <button id="sound" type="button" aria-label="Звук">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/>
+      <path class="on" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>
+      <path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/>
+    </svg>
+  </button>
+
+  <div id="hint"><span>Нажми на розу</span></div>
+
+  <label id="pick" class="glass" tabindex="0">Выбрать фото<input id="file" type="file" accept="image/*" tabindex="-1"></label>
+
+  <button id="done" class="glass" type="button">Всё</button>
+</main>
+
+<div id="veil"></div>
+
+<script>
+// ▼▼▼ Сюда можно вставить своё фото: "data:image/jpeg;base64,..." или путь к файлу.
+//     Путь к файлу работает, только если страница открыта с сервера (http/https);
+//     при открытии двойным кликом используйте base64.
+const PHOTO_DATA_URL = "";
+// ▲▲▲
+
+(() => {
+"use strict";
+
+const $ = id => document.getElementById(id);
+const stage = $("stage"), canvas = $("gl"), hint = $("hint"), pick = $("pick"),
+      fileInput = $("file"), doneBtn = $("done"), soundBtn = $("sound"), veil = $("veil");
+
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+const now = () => performance.now() / 1000;
+
+/* ════════════════════════════ ЗВУК ════════════════════════════ */
+const Sound = (() => {
+  let ctx, bus, echo, muteGain, fadeGain, pianoWave, timer, next = 0, step = 0, muted = false, over = false;
+
+  // Медленная прогрессия: D♭maj9 → B♭m9 → G♭maj7 → A♭sus
+  const CHORDS = [
+    { bass: 37, pad: [53, 56, 60, 63], keys: [65, 68, 72, 75, 77] },
+    { bass: 34, pad: [49, 53, 56, 60], keys: [61, 65, 68, 72, 73] },
+    { bass: 42, pad: [53, 58, 61, 65], keys: [65, 70, 72, 73, 77] },
+    { bass: 44, pad: [51, 56, 58, 61], keys: [63, 68, 70, 73, 75] }
+  ];
+  const LEN = 6.6;
+  const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+
+  function impulse(seconds) {
+    const n = Math.floor(ctx.sampleRate * seconds), buf = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < n; i++) {
+        lp += ((Math.random() * 2 - 1) - lp) * .35;
+        d[i] = lp * Math.pow(1 - i / n, 2.6);
+      }
+    }
+    return buf;
+  }
+
+  function voice(freq, t, { type, peak, attack, hold, release, detune = 0 }) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq; o.detune.value = detune;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(peak, t + attack);
+    g.gain.setValueAtTime(peak, t + hold);
+    g.gain.linearRampToValueAtTime(0, t + hold + release);
+    o.connect(g); g.connect(bus);
+    o.start(t); o.stop(t + hold + release + .1);
+  }
+
+  function piano(midi, t, vel) {
+    const f = hz(midi), o = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o.setPeriodicWave(pianoWave); o.frequency.value = f;
+    lp.type = "lowpass"; lp.Q.value = .3;
+    lp.frequency.setValueAtTime(Math.min(f * 6, 4200), t);
+    lp.frequency.setTargetAtTime(f * 1.6, t + .02, .7);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vel, t + .012);
+    g.gain.setTargetAtTime(0, t + .03, 1.15);
+    o.connect(lp); lp.connect(g); g.connect(bus); g.connect(echo);
+    o.start(t); o.stop(t + 6);
+  }
+
+  function chord(t) {
+    const c = CHORDS[step++ % CHORDS.length];
+    voice(hz(c.bass), t, { type: "sine", peak: .11, attack: 1.2, hold: LEN - .6, release: 2.4 });
+    c.pad.forEach(m => [-6, 6].forEach(d =>
+      voice(hz(m), t, { type: "triangle", peak: .014, attack: 2.6, hold: LEN - .8, release: 3.2, detune: d })));
+    piano(c.bass + 12, t + .05, .09);
+    [0.12, 1.05, 2.0, 3.35, 4.7].forEach((at, i) => {
+      if (i > 2 && Math.random() < .22) return;
+      const note = c.keys[i < 3 ? i : Math.floor(Math.random() * c.keys.length)];
+      piano(note, t + at + Math.random() * .07, .07 + Math.random() * .035);
+    });
+  }
+
+  const tick = () => {
+    if (!ctx || ctx.state !== "running") return;
+    if (next < ctx.currentTime) next = ctx.currentTime + .08;
+    while (next < ctx.currentTime + 1.6) { chord(next); next += LEN; }
+  };
+
+  function build() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {}
+    ctx = new AC();
+
+    fadeGain = ctx.createGain(); fadeGain.connect(ctx.destination);
+    muteGain = ctx.createGain(); muteGain.gain.value = muted ? 0 : 1; muteGain.connect(fadeGain);
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.ratio.value = 3; comp.connect(muteGain);
+
+    bus = ctx.createBiquadFilter(); bus.type = "lowpass"; bus.frequency.value = 2100; bus.Q.value = .4;
+    const dry = ctx.createGain(), wet = ctx.createGain(), verb = ctx.createConvolver();
+    dry.gain.value = .85; wet.gain.value = .9; verb.buffer = impulse(3.4);
+    bus.connect(dry); dry.connect(comp);
+    bus.connect(verb); verb.connect(wet); wet.connect(comp);
+
+    echo = ctx.createGain(); echo.gain.value = .24;
+    const dl = ctx.createDelay(1), fb = ctx.createGain(), damp = ctx.createBiquadFilter();
+    dl.delayTime.value = .55; fb.gain.value = .34; damp.type = "lowpass"; damp.frequency.value = 1400;
+    echo.connect(dl); dl.connect(damp); damp.connect(fb); fb.connect(dl); damp.connect(bus);
+
+    pianoWave = ctx.createPeriodicWave(
+      new Float32Array(7), new Float32Array([0, 1, .42, .2, .11, .05, .025]));
+
+    ctx.onstatechange = tick;
+    timer = setInterval(tick, 300);
+  }
+
+  return {
+    start() {
+      if (over) return;
+      try {
+        if (!ctx) build();
+        if (ctx && ctx.state !== "running") ctx.resume().then(tick).catch(() => {});
+        else tick();
+      } catch (e) {}
+    },
+    toggle() {
+      muted = !muted;
+      this.start();
+      if (ctx) muteGain.gain.setTargetAtTime(muted ? 0 : 1, ctx.currentTime, .08);
+      return muted;
+    },
+    sleep(hidden) {
+      if (!ctx || over) return;
+      (hidden ? ctx.suspend() : ctx.resume()).catch(() => {});
+    },
+    fadeOut(sec) {
+      over = true;
+      if (!ctx) return;
+      const g = fadeGain.gain, t = ctx.currentTime;
+      g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(0, t + sec);
+      setTimeout(() => { clearInterval(timer); ctx.close().catch(() => {}); }, sec * 1000 + 150);
+    }
+  };
+})();
+
+/* ════════════════════════════ ГЕОМЕТРИЯ РОЗЫ ════════════════════════════ */
+const TH0 = -4 * 2 * Math.PI / 3.6, TH1 = 12.5 * Math.PI, BUD = 7 * Math.PI;   // BUD — спираль сердцевины
+const TILT = 1.02, RSCALE = .81, RSHIFT = -.14;
+
+// Та же формула, что и в шейдере (полностью раскрытая роза, вид «по умолчанию»)
+function toView(a, r, h) {
+  const px = r * Math.sin(a), pz = r * Math.cos(a);
+  return [px * RSCALE, (h * Math.cos(TILT) - pz * Math.sin(TILT)) * RSCALE + RSHIFT,
+          (h * Math.sin(TILT) + pz * Math.cos(TILT)) * RSCALE];
+}
+function roseJS(th, x) {
+  if (th > TH1) {                                   // туго свёрнутая сердцевина
+    const s = clamp((th - TH1) / BUD, 0, 1);
+    let m = (1.1 * th) % (2 * Math.PI); m = 1 - m / Math.PI;
+    const r = (.05 + .29 * s) * (.45 + .55 * Math.sin(x * Math.PI * .72));
+    return toView(th, r, .36 + x * (.70 - .06 * s) * (1 - .15 * m ** 4));
+  }
+  const f = clamp((th - TH0) / (TH1 - TH0), 0, 1);
+  const phi = Math.PI / 2 * Math.exp(-th / (8 * Math.PI)) * (1 - .52 * smooth(.6, 1, f));
+  const tail = .35 + .65 * smooth(TH0, TH0 + 1.6, th);
+  x *= tail;
+  let m = (3.6 * th) % (2 * Math.PI); if (m < 0) m += 2 * Math.PI;
+  const q = 1.25 * (1 - m / Math.PI) ** 2 - .25, X = 1 - .5 * q * q;
+  const s = Math.sin(phi), c = Math.cos(phi), k = 1.27689 * x - 1;
+  const y = 1.95653 * x * x * k * k * s;
+  const r = X * (x * s + y * c) - .12 * smooth(.55, .95, f) * x * x * x;
+  const h = X * (x * c - y * s) + .46 * smooth(.45, .95, f) * (1 - x);
+  return toView(th, r, h);
+}
+
+/* ════════════════════════════ СЛОВА ════════════════════════════ */
+const WORDS = ["i", "love", "you"];
+const FONT_PX = 64, CELL_H = 112, ATLAS_W = 512, ATLAS_H = 256, SPACE_EM = .3;
+let atlasData, glyph;
+
+function makeAtlas() {
+  const cv = document.createElement("canvas");
+  cv.width = ATLAS_W; cv.height = ATLAS_H;
+  const g = cv.getContext("2d", { willReadFrequently: true });
+  const font = w => `italic ${w} ${FONT_PX}px Georgia, "Times New Roman", serif`;
+
+  g.font = font(700);
+  let x = 0;
+  glyph = WORDS.map(word => {
+    const tw = g.measureText(word).width, cw = Math.ceil(tw) + 44;
+    const item = { word, x, cw, em: tw / FONT_PX };
+    x += cw;
+    return item;
+  });
+
+  const paint = glow => {
+    g.clearRect(0, 0, ATLAS_W, ATLAS_H);
+    g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#fff";
+    [500, 700].forEach((weight, row) => {
+      g.font = font(weight);
+      glyph.forEach(it => {
+        const cx = it.x + it.cw / 2, cy = row * CELL_H + 72;
+        if (glow) {               // только «тень» — мягкое свечение
+          g.shadowColor = "#fff"; g.shadowBlur = 18; g.shadowOffsetX = 2000;
+          g.fillText(it.word, cx - 2000, cy);
+          g.fillText(it.word, cx - 2000, cy);
+          g.shadowColor = "transparent"; g.shadowBlur = 0; g.shadowOffsetX = 0;
+        } else g.fillText(it.word, cx, cy);
+      });
+    });
+    return g.getImageData(0, 0, ATLAS_W, ATLAS_H).data;
+  };
+  const sharp = paint(false), soft = paint(true);
+
+  atlasData = new Uint8Array(ATLAS_W * ATLAS_H * 4);
+  for (let i = 0; i < atlasData.length; i += 4) {
+    atlasData[i] = sharp[i + 3];      // R — буквы
+    atlasData[i + 1] = soft[i + 3];   // G — свечение
+    atlasData[i + 3] = 255;
+  }
+}
+
+/* Раскладка слов по лепесткам */
+function layoutRose() {
+  const rows = [.985, .915, .842, .766, .686, .603, .516, .426, .333, .236];
+  const fs = .043;
+  const list = [];
+  const strips = rows.map((x, row) => ({ x, row, from: TH0, to: TH1 - .05 }))
+    .concat([.975, .82, .66].map((x, i) => ({ x, row: i ? 3 : 0, from: TH1 + .05, to: TH1 + BUD })));
+  strips.forEach(({ x, row, from, to }, n) => {
+    let th = from + Math.random() * .1, phrase = n * 999;
+    while (th < to) {
+      const a = roseJS(th, x), b = roseJS(th + .008, x);
+      const speed = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / .008;
+      const sU = b[0] >= a[0] ? 1 : -1;
+      // сзади фраза идёт в обратную сторону, чтобы слева направо всегда читалось «i love you»
+      const k = ((phrase % 3) + 3) % 3;
+      const adv = (glyph[k].em + SPACE_EM) * fs;
+      const dAdv = Math.min(adv / Math.max(speed, 1e-4), .7);
+      const mid = th + dAdv / 2;
+      th += dAdv;
+      if (mid > to) break;
+      phrase += sU;
+
+      const p = roseJS(mid, x), pu = roseJS(mid + .008, x), pv = roseJS(mid, x + .008);
+      const su = pu[0] >= p[0] ? 1 : -1;
+      const cross = su * (pu[0] - p[0]) * (pv[1] - p[1]) - su * (pu[1] - p[1]) * (pv[0] - p[0]);
+      const sv = cross >= 0 ? 1 : -1;
+      const sp = Math.hypot(pu[0] - p[0], pu[1] - p[1], pu[2] - p[2]) / .008;
+      const rp = Math.hypot(pv[0] - p[0], pv[1] - p[1], pv[2] - p[2]) / .008;
+      const size = fs * (row === 0 ? 1.08 : 1);
+      list.push({
+        k, th: mid, x,
+        dth: su * Math.min(size * glyph[k].cw / FONT_PX / Math.max(sp, 1e-4), .8),
+        dx:  sv * Math.min(size * CELL_H / FONT_PX / Math.max(rp, 1e-4), .22),
+        bold: row < 2 ? 1 : 0,
+        y: p[1]
+      });
+    }
+  });
+  return list;
+}
+
+/* Раскладка «строками» для портрета: сетка 3:4 */
+const PW = 1.56, PH = 2.08, PROWS = 112, PSHIFT = .02;
+
+function layoutPortrait() {
+  const rowH = PH / PROWS, fs = rowH * 1.24, list = [];
+  let n = 0;
+  for (let row = 0; row < PROWS; row++) {
+    const y = PH / 2 - (row + .5) * rowH;
+    let x = -PW / 2 - Math.random() * fs * 1.6;
+    while (x < PW / 2) {
+      const k = n % 3, tw = glyph[k].em * fs, cx = x + tw / 2;
+      x += tw + SPACE_EM * fs * .8;
+      if (cx < -PW / 2 || cx > PW / 2) continue;
+      n++;
+      list.push({ k, x: cx, y, tw, w: fs * glyph[k].cw / FONT_PX, h: fs * CELL_H / FONT_PX });
+    }
+  }
+  return list;
+}
+
+/* Пары «слово в розе → слово в портрете»: одинаковое слово, близкая высота */
+const CORNERS = [[-.5,-.5],[.5,-.5],[.5,.5],[-.5,-.5],[.5,.5],[-.5,.5]];
+const STRIDE = 24;
+let particles = [], verts, vertCount = 0;
+
+function buildParticles() {
+  const rose = layoutRose(), port = layoutPortrait();
+  const rnd = () => Math.random();
+  particles = [];
+  for (let k = 0; k < 3; k++) {
+    const byY = (arr) => arr.filter(o => o.k === k)
+      .map(o => ({ o, key: o.y + (rnd() - .5) * .35 }))
+      .sort((a, b) => b.key - a.key).map(e => e.o);
+    const R = byY(rose), P = byY(port);
+    const n = Math.max(R.length, P.length);
+    for (let i = 0; i < n; i++) {
+      const ri = Math.floor(i * R.length / n), pi = Math.floor(i * P.length / n);
+      const firstR = i === 0 || Math.floor((i - 1) * R.length / n) !== ri;
+      const firstP = i === 0 || Math.floor((i - 1) * P.length / n) !== pi;
+      particles.push({ k, r: R[ri], p: P[pi], hideR: !firstR, hideP: !firstP, rand: [rnd(), rnd(), rnd(), rnd()] });
+    }
+  }
+
+  vertCount = particles.length * 6;
+  verts = new Float32Array(vertCount * STRIDE);
+  let o = 0;
+  for (const q of particles) {
+    const g = glyph[q.k], r = q.r, p = q.p;
+    for (const [cx, cy] of CORNERS) {
+      verts.set([
+        cx, cy, (g.x + (cx + .5) * g.cw) / ATLAS_W, (.5 - cy) * CELL_H / ATLAS_H,
+        r.th, r.x, r.dth, r.dx,
+        p.x, p.y, 0, 0,
+        0, 0, 0, 0,
+        p.w, p.h, 0, q.hideR ? -1 : r.bold,
+        ...q.rand
+      ], o);
+      o += STRIDE;
+    }
+  }
+}
+
+/* ════════════════════════════ ФОТО → ПОРТРЕТ ════════════════════════════ */
+const GW = 240, GH = 320;
+let photoMap = new Uint8Array(GW * GH);        // подготовленная светлота фото
+
+function boxBlur(src, w, h, r) {
+  const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
+  const pass = (a, b, len, lines, stride, lineStride) => {
+    for (let l = 0; l < lines; l++) {
+      const s = l * lineStride;
+      let sum = 0;
+      for (let i = -r; i <= r; i++) sum += a[s + clamp(i, 0, len - 1) * stride];
+      for (let i = 0; i < len; i++) {
+        b[s + i * stride] = sum / (2 * r + 1);
+        sum += a[s + Math.min(i + r + 1, len - 1) * stride] - a[s + Math.max(i - r, 0) * stride];
+      }
+    }
+  };
+  pass(src, tmp, w, h, 1, w);
+  pass(tmp, out, h, w, w, 1);
+  return out;
+}
+
+function toneMap(img) {
+  // Кадрирование 3:4 по центру (у высоких фото чуть выше центра — там обычно лицо)
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height, ar = GW / GH;
+  let sw = iw, sh = ih, sx = 0, sy = 0;
+  if (iw / ih > ar) { sw = ih * ar; sx = (iw - sw) / 2; }
+  else { sh = iw / ar; sy = (ih - sh) * .28; }
+
+  const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  let cw = Math.round(Math.min(sw, GW * 8)), ch = Math.round(cw / ar);
+  let cur = mk(cw, ch);
+  cur.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, cw, ch);
+  while (cur.width > GW * 2) {                       // ступенчатое уменьшение без «песка»
+    const half = mk(cur.width >> 1, cur.height >> 1);
+    half.getContext("2d").drawImage(cur, 0, 0, half.width, half.height);
+    cur = half;
+  }
+  const small = mk(GW, GH), g = small.getContext("2d", { willReadFrequently: true });
+  g.fillStyle = "#000"; g.fillRect(0, 0, GW, GH);
+  g.imageSmoothingQuality = "high";
+  g.drawImage(cur, 0, 0, GW, GH);
+  const d = g.getImageData(0, 0, GW, GH).data;
+
+  const lum = new Float32Array(GW * GH);
+  for (let i = 0; i < lum.length; i++)
+    lum[i] = (.2126 * d[i * 4] + .7152 * d[i * 4 + 1] + .0722 * d[i * 4 + 2]) / 255;
+
+  // Авто-уровни по центральной части кадра
+  const sample = [];
+  for (let y = GH * .12; y < GH * .88; y += 3)
+    for (let x = GW * .15; x < GW * .85; x += 3) sample.push(lum[(y | 0) * GW + (x | 0)]);
+  sample.sort((a, b) => a - b);
+  const lo = sample[Math.floor(sample.length * .015)], hi = sample[Math.floor(sample.length * .985)];
+  const span = Math.max(hi - lo, .2);
+  const med = clamp((sample[sample.length >> 1] - lo) / span, .12, .85);
+  const gamma = clamp(Math.log(.45) / Math.log(med), .74, 1.3);
+
+  // Локальный контраст (глаза, губы, пряди) + гамма + мягкая S-кривая
+  const wide = boxBlur(boxBlur(lum, GW, GH, 6), GW, GH, 6);
+  const out = new Float32Array(lum.length);
+  for (let i = 0; i < lum.length; i++) {
+    let v = (lum[i] - lo) / span;
+    v += (lum[i] - wide[i]) / span * 1.15;
+    v = Math.pow(clamp(v, 0, 1), gamma);
+    out[i] = v + (v * v * (3 - 2 * v) - v) * .5;
+  }
+  return out;
+}
+
+function applyPhoto(img) {
+  const map = toneMap(img);
+  for (let i = 0; i < map.length; i++) photoMap[i] = Math.round(map[i] * 255);
+  const soft = boxBlur(map, GW, GH, 2);
+  const at = (wx, wy) => {
+    const x = clamp(Math.round((wx / PW + .5) * GW - .5), 0, GW - 1);
+    const y = clamp(Math.round((.5 - wy / PH) * GH - .5), 0, GH - 1);
+    return soft[y * GW + x];
+  };
+  let o = 0;
+  for (const q of particles) {
+    const p = q.p;
+    const v = (at(p.x - p.tw * .28, p.y) + at(p.x, p.y) + at(p.x + p.tw * .28, p.y)) / 3;
+    const nx = p.x / (PW / 2), ny = p.y / (PH / 2);
+    const edge = Math.pow(Math.pow(Math.abs(nx), 2.8) + Math.pow(Math.abs(ny), 2.8), 1 / 2.8);
+    // мягкая овальная виньетка + лёгкий «прожектор» на область лица
+    const vig = (1 - smooth(.74, 1.08, edge)) * (1 - .38 * smooth(.42, .95, Math.hypot(nx, (ny - .2) * .8)));
+    const size = .86 + .34 * v;
+    const alpha = q.hideP ? 0 : vig;
+    // рельеф: светлое — вперёд, тёмное — вглубь, плюс лёгкий купол
+    const z = (v - .46) * .27 + .2 * Math.max(0, 1 - nx * nx * .9 - ny * ny * .6) - .08;
+    for (let i = 0; i < 6; i++) {
+      verts[o + 10] = z;
+      verts[o + 11] = .1 + .42 * v * v;
+      verts[o + 15] = alpha;
+      verts[o + 16] = p.w * size; verts[o + 17] = p.h * size;
+      verts[o + 18] = v > .5 ? 1 : 0;
+      o += STRIDE;
+    }
+  }
+  uploadPhoto();
+  uploadParticles();
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    if (/^https?:/i.test(src)) img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}
+
+/* ════════════════════════════ WEBGL ════════════════════════════ */
+const gl = canvas.getContext("webgl", { alpha: true, antialias: true, premultipliedAlpha: true, depth: true });
+
+const COMMON = `
+precision highp float;
+uniform vec2 uRes;
+uniform float uScale, uShift, uBloom, uBreath, uYaw, uPitch;
+const float PI = 3.14159265, TAU = 6.2831853;
+const vec3 LIGHT = vec3(-.40, .66, .64);
+
+const float TH0 = ${TH0.toFixed(5)}, TH1 = ${TH1.toFixed(5)}, BUD = ${BUD.toFixed(5)};
+float order(float th){ return clamp((th - TH0) / (TH1 - TH0), 0., 1.); }
+
+vec3 toView(float th, float r, float h){
+  float a = th + uYaw;
+  vec3 p = vec3(r * sin(a), h, r * cos(a));
+  float t = ${TILT.toFixed(3)} + uPitch + (1. - uBloom) * -.28;
+  float ct = cos(t), st = sin(t);
+  p = vec3(p.x, p.y * ct - p.z * st, p.y * st + p.z * ct);
+  p *= ${RSCALE.toFixed(3)} * mix(.62, 1., uBloom) * mix(1., uBreath, .4);
+  p.y += ${RSHIFT.toFixed(3)} + (1. - uBloom) * -.12;
+  return p;
+}
+
+vec3 rose(float th, float x){
+  if (th > TH1 + .0005) {
+    float s = clamp((th - TH1) / BUD, 0., 1.);
+    float m = 1. - mod(1.1 * th, TAU) / PI;
+    float r = (.05 + .29 * s) * (.45 + .55 * sin(x * PI * .72)) * mix(.8, 1., uBloom) * uBreath;
+    return toView(th, r, .36 + x * (.70 - .06 * s) * (1. - .15 * m * m * m * m));
+  }
+  float f = order(th);
+  float b = smoothstep(f * .42, f * .42 + .58, uBloom);
+  float open = PI * .5 * exp(-th / (8. * PI)) * (1. - .52 * smoothstep(.6, 1., f));
+  float phi = mix(.14 + .34 * (1. - f), open, b) * uBreath;
+  x *= .35 + .65 * smoothstep(TH0, TH0 + 1.6, th);
+  float m = 1. - mod(3.6 * th, TAU) / PI;
+  float q = 1.25 * m * m - .25;
+  float X = 1. - .5 * q * q;
+  float s = sin(phi), c = cos(phi), k = 1.27689 * x - 1.;
+  float y = 1.95653 * x * x * k * k * s;
+  float r = X * (x * s + y * c) - .12 * smoothstep(.55, .95, f) * x * x * x * b;
+  float h = X * (x * c - y * s) + .46 * smoothstep(.45, .95, f) * (1. - x);
+  return toView(th, r, h);
+}
+
+float light(vec3 p, float th, float x){
+  vec3 n = cross(rose(th + .012, x) - p, rose(th, x + .012) - p);
+  float l = length(n);
+  n = l > 1e-9 ? n / l : vec3(0., 0., 1.);
+  if (n.z < 0.) n = -n;
+  return max(dot(n, LIGHT), 0.);
+}
+
+vec4 project(vec3 p){
+  float k = 3.6 / (3.6 - p.z);
+  vec2 s = p.xy * k * uScale + vec2(0., uShift);
+  return vec4(s / (uRes * .5), -p.z / 4., 1.);
+}
+`;
+
+const MESH_VS = COMMON + `
+attribute vec2 aPos;
+varying float vX, vDiff, vZ;
+void main(){
+  vec3 p = rose(aPos.x, aPos.y);
+  vDiff = light(p, aPos.x, max(aPos.y, .03));
+  vX = aPos.y; vZ = p.z;
+  gl_Position = project(p);
+}`;
+
+const MESH_FS = `
+precision mediump float;
+uniform float uAlpha;
+varying float vX, vDiff, vZ;
+void main(){
+  vec3 col = mix(vec3(.050, .004, .020), vec3(.235, .014, .062), smoothstep(.15, 1., vX));
+  col *= .30 + 1.05 * vDiff;
+  float near = smoothstep(-.7, .7, vZ);
+  col *= mix(.5, 1.12, near);
+  float rim = smoothstep(.935, 1., vX);
+  col += vec3(.46, .085, .165) * rim * rim * (.3 + .7 * vDiff) * mix(.35, 1., near);
+  gl_FragColor = vec4(col * uAlpha, uAlpha);
+}`;
+
+const WORD_VS = COMMON + `
+attribute vec4 a0, a1, a2, a3, a4, a5;
+uniform mat3 uRot;
+uniform vec2 uClick;
+uniform float uTime, uScatter, uGather, uDust, uRow, uPortShift;
+varying vec2 vUv, vPhoto;
+varying float vMix;
+varying vec4 vColor;
+varying float vGlow;
+
+float ease(float t){ t = clamp(t, 0., 1.); return t < .5 ? 4.*t*t*t : 1. - pow(2. - 2.*t, 3.) * .5; }
+
+void main(){
+  vec2 c = a0.xy;
+  float th = a1.x, x = a1.y;
+  vec3 base = vec3(0.), onPetal = vec3(0.);
+  float diff = 0.;
+  if (uGather < 2.) {                       // после сборки портрета розу не считаем
+    base = rose(th, x);
+    onPetal = rose(th + c.x * a1.z, x + c.y * a1.w);
+    onPetal.z += .022;
+    diff = light(base, th, x);
+  }
+
+  // волна расходится от точки касания
+  float wave = clamp(length(base.xy - uClick) / 1.8, 0., 1.);
+  float e1 = ease((uScatter - wave * .5 - a5.x * .12) / .95);
+  float e2 = ease((uGather - wave * .34 - a5.y * .2) / 1.15);
+
+  vec3 away = vec3(normalize(base.xy - uClick + vec2(.001)) * (.1 + .34 * a5.z), 0.);
+  vec3 dust = base + away + (a5.xyz - .5) * vec3(.6, .95, .6)
+            + vec3(sin(uTime * .5 + a5.w * TAU), cos(uTime * .4 + a5.x * TAU), 0.) * .035;
+  vec3 dustC = dust + vec3(c * a4.xy * 1.6, 0.);
+
+  vec3 port = uRot * a2.xyz;
+  port.y += uPortShift;
+  vec3 portC = port + vec3(c * a4.xy, 0.);
+
+  vec3 p = mix(mix(onPetal, dustC, e1), portC, e2);
+  p += vec3(sin(a5.z * TAU + e2 * 3.), cos(a5.x * TAU + e2 * 2.4), .7 + sin(a5.y * TAU))
+       * sin(PI * e2) * .11;
+  p.z += sin(PI * e1) * .24 * (1. - e2);
+
+  // цвет лепестка: бордо внутри → алый → розовый край
+  vec3 col = mix(vec3(.30, .015, .085), vec3(.74, .07, .21), smoothstep(.22, .62, x));
+  col = mix(col, vec3(.97, .31, .41), smoothstep(.6, .87, x));
+  col = mix(col, vec3(1., .74, .74), smoothstep(.87, .99, x));
+  float near = smoothstep(-.65, .6, base.z);
+  col *= (.55 + .68 * diff) * mix(.58, 1.08, near);
+  if (th > TH1 + .0005) col *= 1.25;
+  float hidden = step(a4.w, -.5);
+  float roseA = (1. - hidden) * mix(.5, 1., near) * smoothstep(0., .25, uBloom);
+
+  float bold = e2 < .5 ? max(a4.w, 0.) : a4.z;
+  vUv = a0.zw + vec2(0., bold * uRow);
+  vColor = vec4(col, mix(mix(roseA, uDust * (1. - .6 * hidden), e1), a3.w, e2));
+  vec2 flat2 = a2.xy + c * a4.xy;                       // то же место на фотографии
+  vPhoto = vec2(flat2.x / ${PW.toFixed(3)} + .5, .5 - flat2.y / ${PH.toFixed(3)});
+  vMix = e2;
+  vGlow = mix(.10 + .36 * smoothstep(.85, .99, x), a2.w, e2);
+  gl_Position = project(p);
+}`;
+
+const WORD_FS = `
+precision mediump float;
+uniform sampler2D uTex, uPhoto;
+varying vec2 vUv, vPhoto;
+varying vec4 vColor;
+varying float vGlow, vMix;
+
+// тёмная вишня → алый → пыльно-розовый → кремовый
+vec3 ramp(float v){
+  vec3 c = mix(vec3(.13,.012,.045), vec3(.30,.030,.100), clamp(v / .2, 0., 1.));
+  c = mix(c, vec3(.66,.095,.205), clamp((v - .2) / .22, 0., 1.));
+  c = mix(c, vec3(.91,.29,.37),   clamp((v - .42) / .2, 0., 1.));
+  c = mix(c, vec3(.97,.62,.63),   clamp((v - .62) / .18, 0., 1.));
+  return mix(c, vec3(1.,.955,.915), clamp((v - .8) / .2, 0., 1.));
+}
+
+void main(){
+  float lum = texture2D(uPhoto, vPhoto).r;
+  vec3 rgb = mix(vColor.rgb, ramp(lum), vMix);
+  float alpha = vColor.a * mix(1., .28 + .72 * smoothstep(.02, .5, lum), vMix);
+  vec4 t = texture2D(uTex, vUv, -.55);
+  float ink = clamp(t.r * 1.35, 0., 1.) * alpha;
+  float glow = t.g * vGlow * alpha * (1. - ink);
+  gl_FragColor = vec4(rgb * (ink + glow), ink);   // свечение добавляется аддитивно
+}`;
+
+const SPARK_VS = `
+precision highp float;
+attribute vec4 aSeed;
+uniform float uTime, uDpr;
+varying float vA;
+void main(){
+  float x = fract(aSeed.x + .014 * sin(uTime * .28 + aSeed.z * 6.28));
+  float y = fract(aSeed.y + uTime * (.004 + .009 * aSeed.w));
+  float tw = sin(uTime * (.4 + aSeed.w * .9) + aSeed.z * 20.);
+  vA = (.10 + .55 * tw * tw) * smoothstep(0., .1, y) * smoothstep(1., .85, y);
+  gl_Position = vec4(x * 2. - 1., y * 2. - 1., 0., 1.);
+  gl_PointSize = (2.2 + 4.2 * aSeed.z * aSeed.z) * uDpr;
+}`;
+
+const SPARK_FS = `
+precision mediump float;
+varying float vA;
+void main(){
+  float d = length(gl_PointCoord - .5) * 2.;
+  float a = (smoothstep(.45, .0, d) + .35 * smoothstep(1., .0, d)) * vA;
+  gl_FragColor = vec4(vec3(1., .56, .58) * a, 0.);
+}`;
+
+let GLR = null;
+
+function program(vs, fs, attribs) {
+  const prog = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost())
+      throw new Error(gl.getShaderInfoLog(s));
+    gl.attachShader(prog, s);
+  }
+  attribs.forEach((name, i) => gl.bindAttribLocation(prog, i, name));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS) && !gl.isContextLost())
+    throw new Error(gl.getProgramInfoLog(prog));
+  const u = {};
+  const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS) || 0;
+  for (let i = 0; i < n; i++) {
+    const name = gl.getActiveUniform(prog, i).name;
+    u[name] = gl.getUniformLocation(prog, name);
+  }
+  return { prog, u, count: attribs.length };
+}
+
+function buffer(data, target = gl.ARRAY_BUFFER, usage = gl.STATIC_DRAW) {
+  const b = gl.createBuffer();
+  gl.bindBuffer(target, b);
+  gl.bufferData(target, data, usage);
+  return b;
+}
+
+function initGL() {
+  const mesh = program(MESH_VS, MESH_FS, ["aPos"]);
+  const words = program(WORD_VS, WORD_FS, ["a0", "a1", "a2", "a3", "a4", "a5"]);
+  const sparks = program(SPARK_VS, SPARK_FS, ["aSeed"]);
+
+  // поверхность лепестков — тёмный «бархат», скрывающий задние слова
+  const NX = 18, strips = [[TH0, TH1 - .02, 660], [TH1 + .002, TH1 + BUD, 240]];
+  const pos = [], idx = [];
+  for (const [from, to, nt] of strips) {
+    const base = pos.length / 2;
+    for (let i = 0; i <= nt; i++)
+      for (let j = 0; j <= NX; j++) pos.push(from + (to - from) * i / nt, j / NX);
+    for (let i = 0; i < nt; i++)
+      for (let j = 0; j < NX; j++) {
+        const a = base + i * (NX + 1) + j, b = a + NX + 1;
+        idx.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+  }
+
+  const seeds = new Float32Array(38 * 4).map(() => Math.random());
+
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, ATLAS_W, ATLAS_H, 0, gl.RGBA, gl.UNSIGNED_BYTE, atlasData);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  const photo = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, photo);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.activeTexture(gl.TEXTURE0);
+
+  GLR = {
+    mesh, words, sparks, photo,
+    meshPos: buffer(new Float32Array(pos)),
+    meshIdx: buffer(new Uint16Array(idx), gl.ELEMENT_ARRAY_BUFFER),
+    meshCount: idx.length,
+    sparkBuf: buffer(seeds),
+    wordBuf: buffer(verts, gl.ARRAY_BUFFER, gl.DYNAMIC_DRAW),
+    tex
+  };
+  uploadPhoto();
+}
+
+function uploadPhoto() {
+  if (!GLR) return;
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, GLR.photo);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, GW, GH, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, photoMap);
+  gl.activeTexture(gl.TEXTURE0);
+}
+
+function uploadParticles() {
+  if (!GLR) return;
+  gl.bindBuffer(gl.ARRAY_BUFFER, GLR.wordBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, verts, gl.DYNAMIC_DRAW);
+}
+
+function use(p) {
+  gl.useProgram(p.prog);
+  for (let i = 0; i < 8; i++) i < p.count ? gl.enableVertexAttribArray(i) : gl.disableVertexAttribArray(i);
+}
+
+/* ════════════════════════════ СОСТОЯНИЕ И УПРАВЛЕНИЕ ════════════════════════════ */
+const S = {
+  phase: "rose",              // rose → open (после касания) → bye
+  born: now(), clickAt: 0, gatherAt: 0,
+  photoReady: false, photoFailed: false,
+  click: [0, 0],
+  yaw: 0, pitch: 0, breath: 1,
+  assembled: false
+};
+const view = { w: 1, h: 1, dpr: 1, scale: 1, shift: 0 };
+const rot = { x: 0, y: 0, vx: 0, vy: 0, drag: null, travel: 0, touchedAt: -10, idle: 0 };
+const YAW_MAX = .82, PITCH_MAX = .48;
+
+function resize() {
+  const r = stage.getBoundingClientRect();
+  view.dpr = Math.min(window.devicePixelRatio || 1, 3);
+  const w = Math.max(1, Math.round(r.width * view.dpr)), h = Math.max(1, Math.round(r.height * view.dpr));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  view.w = w; view.h = h;
+  view.scale = Math.min(w / 1.76, h / 2.62);
+  view.shift = h * .025;
+}
+
+function begin(clientX, clientY) {
+  if (S.phase !== "rose") return;
+  S.phase = "open";
+  S.clickAt = now();
+  const r = stage.getBoundingClientRect();
+  if (clientX || clientY) {
+    S.click = [
+      ((clientX - r.left - r.width / 2) * view.dpr) / view.scale,
+      ((r.height / 2 - (clientY - r.top)) * view.dpr - view.shift) / view.scale
+    ];
+  }
+  hint.classList.add("gone");
+  if (S.photoReady) gather();
+  else setTimeout(() => { if (!S.gatherAt && (!PHOTO_DATA_URL || S.photoFailed)) pick.classList.add("show"); }, 1500);
+}
+
+function gather() {
+  if (S.gatherAt || S.phase !== "open") return;
+  S.gatherAt = Math.max(now(), S.clickAt + .25);
+  pick.classList.remove("show");
+  setTimeout(() => {
+    if (S.phase !== "open") return;
+    S.assembled = true;
+    setTimeout(showDone, 10000);          // резервный таймер
+    if (rot.travel > .9) showDone();
+  }, (S.gatherAt - now() + 1.9) * 1000);
+}
+
+function showDone() { if (S.phase === "open" && S.assembled) doneBtn.classList.add("show"); }
+
+function usePhoto(img) {
+  applyPhoto(img);
+  S.photoReady = true;
+  if (S.phase === "open") gather();
+}
+
+function finale() {
+  if (S.phase === "bye") return;
+  S.phase = "bye";
+  Sound.fadeOut(1.5);
+  veil.classList.add("on");
+  setTimeout(() => {
+    stage.style.visibility = "hidden";
+    document.documentElement.style.background = document.body.style.background = "#000";
+    document.querySelector('meta[name="theme-color"]').content = "#000000";
+    S.stopped = true;
+    try { window.close(); } catch (e) {}
+  }, 1750);
+}
+
+stage.addEventListener("click", e => {
+  if (S.phase === "bye") return;
+  Sound.start();
+  if (e.target.closest("#sound, #pick, #done")) return;
+  begin(e.clientX, e.clientY);
+});
+
+window.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && S.phase === "rose" && document.activeElement !== soundBtn) {
+    e.preventDefault(); Sound.start(); begin();
+  } else if ((e.key === "Enter" || e.key === " ") && document.activeElement === pick) {
+    e.preventDefault(); fileInput.click();
+  }
+});
+
+soundBtn.addEventListener("click", e => {
+  e.stopPropagation();
+  soundBtn.classList.toggle("muted", Sound.toggle());
+});
+
+doneBtn.addEventListener("click", e => { e.stopPropagation(); finale(); });
+
+fileInput.addEventListener("change", () => {
+  const file = fileInput.files && fileInput.files[0];
+  if (!file) return;
+  pick.classList.remove("show");
+  Sound.start();
+  const url = URL.createObjectURL(file);
+  loadImage(url)
+    .then(usePhoto)
+    .catch(() => { pick.classList.add("show"); })
+    .finally(() => { URL.revokeObjectURL(url); fileInput.value = ""; });
+});
+
+stage.addEventListener("pointerdown", e => {
+  if (!S.gatherAt || S.phase !== "open" || rot.drag !== null || e.target.closest("button, label")) return;
+  rot.drag = e.pointerId;
+  rot.px = e.clientX; rot.py = e.clientY; rot.pt = now();
+  rot.vx = rot.vy = 0;
+  try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+});
+
+stage.addEventListener("pointermove", e => {
+  if (rot.drag !== e.pointerId) return;
+  const t = now(), dt = Math.max(t - rot.pt, 1 / 120);
+  const k = 3.1 / Math.max(stage.clientWidth, 280);
+  const dy = (e.clientX - rot.px) * k, dx = (e.clientY - rot.py) * k * .75;
+  rot.y = clamp(rot.y + dy, -YAW_MAX * 2, YAW_MAX * 2);
+  rot.x = clamp(rot.x + dx, -PITCH_MAX * 2, PITCH_MAX * 2);
+  rot.vy = rot.vy * .4 + (dy / dt) * .6;
+  rot.vx = rot.vx * .4 + (dx / dt) * .6;
+  rot.px = e.clientX; rot.py = e.clientY; rot.pt = t;
+  rot.touchedAt = t;
+  rot.travel += Math.abs(dx) + Math.abs(dy);
+  if (rot.travel > .9) showDone();
+});
+
+const release = e => {
+  if (rot.drag !== e.pointerId) return;
+  rot.drag = null;
+  if (now() - rot.pt > .09) rot.vx = rot.vy = 0;
+};
+stage.addEventListener("pointerup", release);
+stage.addEventListener("pointercancel", release);
+stage.addEventListener("contextmenu", e => e.preventDefault());
+document.addEventListener("touchmove", e => e.preventDefault(), { passive: false });
+document.addEventListener("visibilitychange", () => Sound.sleep(document.hidden));
+new ResizeObserver(resize).observe(stage);
+window.addEventListener("resize", resize);
+
+/* ════════════════════════════ КАДР ════════════════════════════ */
+const rotMat = new Float32Array(9);
+let last = now();
+
+function common(u) {
+  gl.uniform2f(u.uRes, view.w, view.h);
+  gl.uniform1f(u.uScale, view.scale);
+  gl.uniform1f(u.uShift, view.shift);
+  gl.uniform1f(u.uBloom, S.bloom);
+  gl.uniform1f(u.uBreath, S.breath);
+  gl.uniform1f(u.uYaw, S.yaw);
+  gl.uniform1f(u.uPitch, S.pitch);
+}
+
+function frame() {
+  if (S.stopped) return;
+  requestAnimationFrame(frame);
+  if (!GLR || gl.isContextLost()) return;
+
+  const t = now(), dt = Math.min(t - last, .05); last = t;
+  const age = t - S.born;
+
+  // дыхание и покачивание розы (замирают в момент касания)
+  const b = clamp((age - .15) / 3.4, 0, 1);
+  S.bloom = b * b * b * (b * (b * 6 - 15) + 10);
+  if (S.phase === "rose") {
+    S.breath = 1 + .022 * Math.sin(age * 1.25);
+    S.yaw = .24 * Math.sin(age * .34);
+    S.pitch = .045 * Math.sin(age * .53);
+  }
+
+  // инерция вращения портрета
+  if (rot.drag === null) {
+    rot.y = clamp(rot.y + rot.vy * dt, -YAW_MAX * 2, YAW_MAX * 2);
+    rot.x = clamp(rot.x + rot.vx * dt, -PITCH_MAX * 2, PITCH_MAX * 2);
+    const damp = Math.exp(-dt * 3.2);
+    rot.vx *= damp; rot.vy *= damp;
+  }
+  const idleWanted = S.assembled && rot.drag === null && t - rot.touchedAt > 3.5 ? 1 : 0;
+  rot.idle += (idleWanted - rot.idle) * (1 - Math.exp(-dt * (idleWanted ? .7 : 4)));
+  const yaw = YAW_MAX * Math.tanh((rot.y + rot.idle * .2 * Math.sin(t * .55)) / YAW_MAX);
+  const pitch = PITCH_MAX * Math.tanh((rot.x + rot.idle * .06 * Math.sin(t * .41)) / PITCH_MAX);
+  const cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  rotMat.set([cy, sy * sp, -sy * cp, 0, cp, sp, sy, -cy * sp, cy * cp]);
+
+  const scatter = S.clickAt ? t - S.clickAt : 0;
+  const gathering = S.gatherAt ? t - S.gatherAt : -1;
+  const waiting = S.clickAt && !S.photoReady;
+  if (S.dust === undefined) S.dust = .42;
+  if (waiting && scatter > .55) S.dust = Math.max(0, S.dust - dt * .75);
+
+  gl.viewport(0, 0, view.w, view.h);
+  gl.depthMask(true);
+  gl.clearColor(0, 0, 0, 0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+  // искры
+  gl.disable(gl.DEPTH_TEST);
+  use(GLR.sparks);
+  gl.bindBuffer(gl.ARRAY_BUFFER, GLR.sparkBuf);
+  gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 0, 0);
+  gl.uniform1f(GLR.sparks.u.uTime, t);
+  gl.uniform1f(GLR.sparks.u.uDpr, view.dpr);
+  gl.drawArrays(gl.POINTS, 0, 38);
+
+  // лепестки
+  const meshAlpha = 1 - clamp(scatter / .5, 0, 1);
+  if (meshAlpha > .001) {
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    use(GLR.mesh);
+    common(GLR.mesh.u);
+    gl.uniform1f(GLR.mesh.u.uAlpha, meshAlpha * smooth(0, .3, S.bloom));
+    gl.bindBuffer(gl.ARRAY_BUFFER, GLR.meshPos);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, GLR.meshIdx);
+    gl.drawElements(gl.TRIANGLES, GLR.meshCount, gl.UNSIGNED_SHORT, 0);
+    gl.depthMask(false);
+  }
+
+  // слова
+  const W = GLR.words;
+  use(W);
+  common(W.u);
+  gl.bindBuffer(gl.ARRAY_BUFFER, GLR.wordBuf);
+  for (let i = 0; i < 6; i++) gl.vertexAttribPointer(i, 4, gl.FLOAT, false, STRIDE * 4, i * 16);
+  gl.uniformMatrix3fv(W.u.uRot, false, rotMat);
+  gl.uniform2f(W.u.uClick, S.click[0], S.click[1]);
+  gl.uniform1f(W.u.uTime, t);
+  gl.uniform1f(W.u.uScatter, scatter);
+  gl.uniform1f(W.u.uGather, gathering);
+  gl.uniform1f(W.u.uDust, S.dust);
+  gl.uniform1f(W.u.uRow, CELL_H / ATLAS_H);
+  gl.uniform1f(W.u.uPortShift, PSHIFT);
+  gl.uniform1i(W.u.uTex, 0);
+  gl.uniform1i(W.u.uPhoto, 1);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, GLR.photo);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, GLR.tex);
+  gl.drawArrays(gl.TRIANGLES, 0, vertCount);
+}
+
+/* ════════════════════════════ СТАРТ ════════════════════════════ */
+if (!gl) { hint.firstElementChild.textContent = "Откройте открытку в другом браузере"; return; }
+
+makeAtlas();
+buildParticles();
+initGL();
+canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); GLR = null; });
+canvas.addEventListener("webglcontextrestored", initGL);
+resize();
+requestAnimationFrame(frame);
+
+if (PHOTO_DATA_URL) {
+  let src = PHOTO_DATA_URL.trim();
+  if (src.length > 200 && /^[A-Za-z0-9+/=\s]+$/.test(src)) src = "data:image/jpeg;base64," + src;
+  loadImage(src).then(usePhoto).catch(() => {
+    S.photoFailed = true;                       // не удалось прочитать — предложим выбрать вручную
+    if (S.phase === "open") pick.classList.add("show");
+  });
+}
+})();
+</script>
+</body>
+</html>
